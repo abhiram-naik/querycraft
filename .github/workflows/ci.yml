@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: test (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GoogleTest
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+
+      - name: Configure (Debug + AddressSanitizer/UBSan)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DQC_SANITIZE=ON -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: REPL smoke test
+        run: |
+          printf "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT);\nINSERT INTO t VALUES (1, 'a'), (2, 'b');\nSELECT COUNT(*) FROM t;\n" | ./build/querycraft smoke.db
+          echo "SELECT name FROM t WHERE id = 2;" | ./build/querycraft smoke.db | grep -q " b "
+
+  docker:
+    name: docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t querycraft .
+      - name: Start container and hit the API
+        run: |
+          docker run -d -p 10000:10000 --name qc querycraft
+          for i in $(seq 1 20); do curl -fs localhost:10000/healthz && break; sleep 1; done
+          curl -fs -X POST -H 'X-Session-Id: ci-smoke-test' --data 'SELECT COUNT(*) FROM employees' localhost:10000/api/query | tee out.json
+          grep -q '"error":null' out.json
