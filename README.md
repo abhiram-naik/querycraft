@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/abhiram-naik/querycraft/actions/workflows/ci.yml/badge.svg)](https://github.com/abhiram-naik/querycraft/actions/workflows/ci.yml)
 
-**Live playground:** _(link added after deploy)_
+**Live playground:** https://querycraft-yb51.onrender.com
 
 ```
 querycraft> CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, age INTEGER);
